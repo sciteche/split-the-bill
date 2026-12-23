@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Split the Bill</title>
+<meta name="claude:search" content="A bill splitter and tip calculator. A person types the bill total, tip percent and number of people, and sees the tip, the total and what each person pays. Light page with large text and teal buttons, made for phones.">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#10292b;--soft:#48615f;--teal:#0b6e6e;--deep:#085454;--tint:#d9f2ef;--line:#7d9896;--err:#a3201d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+main{max-width:560px;margin:auto;padding:28px 20px 48px}
+h1{margin:0 0 24px;font-size:40px;line-height:1.05}
+label{display:block;margin:0 0 6px;font-weight:600}
+input{width:100%;height:60px;padding:0 16px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font:inherit;font-size:26px}
+input[aria-invalid=true]{border-color:var(--err)}
+:focus-visible{outline:4px solid #6fcfc6;outline-offset:2px}
+.field{margin-bottom:20px}
+.msg{margin:6px 0 0;color:var(--err);font-size:18px}
+.msg:empty{display:none}
+.btns{display:flex;flex-wrap:wrap;gap:12px}
+button{min-height:60px;padding:0 24px;border:2px solid var(--teal);border-radius:12px;background:var(--teal);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+button:hover{background:var(--deep)}
+#go{flex:1 1 200px}
+#clear{background:#fff;color:var(--teal)}
+#clear:hover{background:var(--tint)}
+.quick{display:flex;gap:12px;margin-top:10px}
+.quick button{flex:1;min-height:52px;padding:0 8px}
+#result{margin-top:28px;padding:24px;border-radius:16px;background:var(--tint)}
+dl{margin:0}
+dl div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 16px;padding:6px 0}
+dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+dl .each{display:block;padding:0 0 14px}
+.each dd{font-size:52px;line-height:1.1;font-weight:800;color:var(--deep)}
+#note{margin:10px 0 0;font-size:17px;color:var(--soft)}
+#note:empty{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Split the Bill</h1>
+<form id="form" novalidate>
+  <div class="field"><label for="bill">Bill total</label>
+    <input id="bill" inputmode="decimal" autocomplete="off" aria-describedby="bill-msg"><p class="msg" id="bill-msg"></p></div>
+  <div class="field"><label for="tip">Tip percent (%)</label>
+    <input id="tip" inputmode="decimal" autocomplete="off" aria-describedby="tip-msg"><p class="msg" id="tip-msg"></p>
+    <div class="quick" role="group" aria-label="Quick tip"><button type="button" data-tip="5">5%</button><button type="button" data-tip="10">10%</button><button type="button" data-tip="15">15%</button></div></div>
+  <div class="field"><label for="people">Number of people</label>
+    <input id="people" inputmode="numeric" autocomplete="off" aria-describedby="people-msg"><p class="msg" id="people-msg"></p></div>
+  <div class="btns"><button id="go" type="submit">Split the bill</button><button id="clear" type="button">Clear</button></div>
+</form>
+<section id="result" aria-live="polite" aria-label="Result">
+  <dl>
+    <div class="each"><dt>Each person pays</dt><dd id="each">–</dd></div>
+    <div><dt>Tip</dt><dd id="tip-amount">–</dd></div>
+    <div><dt>Total with tip</dt><dd id="total">–</dd></div>
+  </dl>
+  <p id="note"></p>
+</section>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const fields = ['bill', 'tip', 'people'];
+const money = hundredths => (hundredths / 100).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+// Commas are allowed (1,200). Anything that is not a plain number becomes NaN.
+const read = id => {
+  const text = $(id).value.replace(/[,\s]/g, '');
+  return text === '' ? null : /^-?(\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : NaN;
+};
+
+const check = {
+  bill: v => v === null ? 'Please type the bill total.' : !(v > 0) ? 'The bill should be a number above zero.' : v > 1e9 ? 'That bill is too big for this page.' : '',
+  tip: v => v === null ? 'Please type a tip percent. Use 0 for no tip.' : !(v >= 0) ? 'The tip should be a number, 0 or more.' : v > 1000 ? 'That tip looks too high. Please check it.' : '',
+  people: v => v === null ? 'Please type how many people are paying.' : v === 0 ? 'You need at least 1 person to split the bill.' : !(v > 0 && Number.isInteger(v)) ? 'Please use a whole number of people, like 4.' : v > 1e6 ? 'That is too many people for this page.' : ''
+};
+
+const say = (id, text) => {
+  $(id + '-msg').textContent = text;
+  $(id).setAttribute('aria-invalid', text ? 'true' : 'false');
+};
+const blank = () => {
+  for (const id of ['each', 'tip-amount', 'total']) $(id).textContent = '–';
+  $('note').textContent = '';
+};
+
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  blank();
+  const v = {};
+  let firstBad = '';
+  for (const id of fields) {
+    v[id] = read(id);
+    const text = check[id](v[id]);
+    say(id, text);
+    if (text && !firstBad) firstBad = id;
+  }
+  if (firstBad) { $(firstBad).focus(); return; }
+
+  // Work in hundredths so the money adds up exactly.
+  const bill = Math.round(v.bill * 100);
+  const tip = Math.round(bill * v.tip / 100);
+  const total = bill + tip;
+  const each = Math.ceil(total / v.people);
+  const extra = each * v.people - total;
+  $('tip-amount').textContent = money(tip);
+  $('total').textContent = money(total);
+  $('each').textContent = money(each);
+  if (extra) $('note').textContent = `Rounded up so the bill is fully covered (${money(extra)} extra in all).`;
+  $('result').scrollIntoView({block: 'nearest'});
+});
+
+// An old answer never stays beside changed numbers.
+for (const id of fields) $(id).addEventListener('input', () => { say(id, ''); blank(); });
+
+// Quick tip buttons fill the tip box, just like typing in it.
+for (const b of document.querySelectorAll('[data-tip]')) b.addEventListener('click', () => {
+  $('tip').value = b.dataset.tip;
+  $('tip').dispatchEvent(new Event('input', {bubbles: true}));
+});
+
+$('clear').addEventListener('click', () => {
+  $('form').reset();
+  for (const id of fields) say(id, '');
+  blank();
+  $('bill').focus();
+});
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
