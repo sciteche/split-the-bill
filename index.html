@@ -4,25 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Split the Bill</title>
-<meta name="claude:search" content="A bill splitter and tip calculator. A person types the bill total, tip percent and number of people, and sees the tip, the total and what each person pays. Light page with large text and teal buttons, made for phones.">
+<meta name="claude:search" content="A bill splitter and tip calculator. A person types the bill total, tip percent and number of people, and sees the tip, the total and what each person pays. Large text and teal buttons, made for phones. Light and dark mode: it follows the device setting and has a button to switch.">
 <style>
-:root{color-scheme:light;--bg:#fff;--ink:#10292b;--soft:#48615f;--teal:#0b6e6e;--deep:#085454;--tint:#d9f2ef;--line:#7d9896;--err:#a3201d}
+:root{color-scheme:light;--bg:#fff;--ink:#10292b;--soft:#48615f;--teal:#0b6e6e;--deep:#085454;--on-teal:#fff;--tint:#d9f2ef;--line:#7d9896;--err:#a3201d}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e1a1b;--ink:#e9f4f3;--soft:#b3c9c6;--teal:#63d2c6;--deep:#8be0d6;--on-teal:#06292a;--tint:#17302f;--line:#7f9a97;--err:#ff9d96}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
 main{max-width:560px;margin:auto;padding:28px 20px 48px}
-h1{margin:0 0 24px;font-size:40px;line-height:1.05}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 24px}
+h1{margin:0;font-size:40px;line-height:1.05}
+#theme{flex:none;min-height:44px;padding:0 14px;border-color:var(--line);background:var(--bg);color:var(--teal);font-size:16px}
+#theme:hover{background:var(--tint)}
 label{display:block;margin:0 0 6px;font-weight:600}
-input{width:100%;height:60px;padding:0 16px;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font:inherit;font-size:26px}
+input{width:100%;height:60px;padding:0 16px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:inherit;font-size:26px}
 input[aria-invalid=true]{border-color:var(--err)}
 :focus-visible{outline:4px solid #6fcfc6;outline-offset:2px}
 .field{margin-bottom:20px}
 .msg{margin:6px 0 0;color:var(--err);font-size:18px}
 .msg:empty{display:none}
 .btns{display:flex;flex-wrap:wrap;gap:12px}
-button{min-height:60px;padding:0 24px;border:2px solid var(--teal);border-radius:12px;background:var(--teal);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+button{min-height:60px;padding:0 24px;border:2px solid var(--teal);border-radius:12px;background:var(--teal);color:var(--on-teal);font:inherit;font-weight:700;cursor:pointer}
 button:hover{background:var(--deep)}
 #go{flex:1 1 200px}
-#clear{background:#fff;color:var(--teal)}
+#clear{background:var(--bg);color:var(--teal)}
 #clear:hover{background:var(--tint)}
 .quick{display:flex;gap:12px;margin-top:10px}
 .quick button{flex:1;min-height:52px;padding:0 8px}
@@ -35,10 +39,36 @@ dl .each{display:block;padding:0 0 14px}
 #note{margin:10px 0 0;font-size:17px;color:var(--soft)}
 #note:empty{display:none}
 </style>
+<script>
+// Dark mode: follow the device setting until the person picks a mode, then remember the pick.
+{
+const root = document.documentElement;
+const device = matchMedia('(prefers-color-scheme: dark)');
+let saved = null;
+try { saved = localStorage.getItem('theme'); } catch {}
+if (saved !== 'dark' && saved !== 'light') saved = null;
+const show = () => {
+  const dark = saved ? saved === 'dark' : device.matches;
+  root.dataset.theme = dark ? 'dark' : 'light';
+  const b = document.getElementById('theme');
+  if (b) { b.textContent = dark ? 'Light' : 'Dark'; b.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode'); }
+};
+show();
+device.addEventListener('change', show);
+addEventListener('DOMContentLoaded', () => {
+  show();
+  document.getElementById('theme').addEventListener('click', () => {
+    saved = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('theme', saved); } catch {}
+    show();
+  });
+});
+}
+</script>
 </head>
 <body>
 <main>
-<h1>Split the Bill</h1>
+<div class="top"><h1>Split the Bill</h1><button id="theme" type="button"></button></div>
 <form id="form" novalidate>
   <div class="field"><label for="bill">Bill total</label>
     <input id="bill" inputmode="decimal" autocomplete="off" aria-describedby="bill-msg"><p class="msg" id="bill-msg"></p></div>
